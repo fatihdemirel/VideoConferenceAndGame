@@ -37,6 +37,7 @@ const battleship = require('./games/battleship');
 const lingo = require('./games/lingo');
 const memory = require('./games/memory');
 const backgammon = require('./games/backgammon');
+const vampire = require('./games/vampire');
 const botAi = require('./games/bot');
 
 // Statik dosyalar (ön yüz)
@@ -58,6 +59,7 @@ const rooms = new Map();
 const gameState = new Map();
 const lingoTimers = new Map();
 const memoryTimers = new Map();
+const vampireTimers = new Map();
 const gameClockTimers = new Map();
 const botTimers = new Map();
 const roomResumeSessions = new Map();
@@ -84,6 +86,7 @@ function createGameById(gameId, {
   else if (gameId === 'backgammon') game = backgammon.getInitialState(keepScores, previous, startingPlayer);
   else if (gameId === 'lingo') game = lingo.getInitialState(wordLength, keepScores, previous, startingPlayer);
   else if (gameId === 'memory') game = memory.getInitialState(boardSize, keepScores, previous, startingPlayer);
+  else if (gameId === 'vampire') game = vampire.createLobby(previous?.hostId || null, previous?.players?.[0]?.name || 'Oyuncu');
   else game = ticTacToe.getInitialState(keepScores, previous, startingPlayer);
   if (gameId === 'chess' || gameId === 'backgammon') {
     game.clockMinutes = [0, 5, 10, 15].includes(Number(timeMinutes)) ? Number(timeMinutes) : 0;
@@ -123,11 +126,61 @@ function clearBotTimer(roomId) {
   botTimers.delete(roomId);
 }
 
+function clearVampireTimer(roomId) {
+  const timer = vampireTimers.get(roomId);
+  if (timer) clearTimeout(timer);
+  vampireTimers.delete(roomId);
+}
+
 function clearRoomTimers(roomId) {
   clearLingoTimer(roomId);
   clearMemoryTimer(roomId);
+  clearVampireTimer(roomId);
   clearGameClockTimer(roomId);
   clearBotTimer(roomId);
+}
+
+function seatedPlayersForRoom(room) {
+  return (room?.userOrder || []).map((id) => ({
+    id,
+    name: io.sockets.sockets.get(id)?.displayName || 'Oyuncu'
+  }));
+}
+
+function emitVampireLobby(roomId) {
+  const room = rooms.get(roomId);
+  const game = gameState.get(roomId);
+  if (!room || !game || game.gameId !== 'vampire' || game.phase !== 'lobby') return;
+  vampire.syncLobbyPlayers(game, seatedPlayersForRoom(room));
+  emitGameState(roomId);
+}
+
+function scheduleVampirePhase(roomId) {
+  clearVampireTimer(roomId);
+  const game = gameState.get(roomId);
+  if (!game || game.gameId !== 'vampire' || game.winner || !game.phaseDeadline) return;
+  const delay = Math.max(0, game.phaseDeadline - Date.now());
+  const timer = setTimeout(() => {
+    if (gameState.get(roomId) !== game || game.winner) return;
+    if (game.phaseDeadline && game.phaseDeadline > Date.now()) {
+      scheduleVampirePhase(roomId);
+      return;
+    }
+    vampire.advancePhase(game);
+    emitGameState(roomId);
+    scheduleVampirePhase(roomId);
+  }, delay);
+  vampireTimers.set(roomId, timer);
+}
+
+function afterVampireAction(roomId) {
+  const game = gameState.get(roomId);
+  if (!game || game.gameId !== 'vampire') return;
+  if (!game.winner && vampire.actorsHaveFinished(game)) {
+    vampire.advancePhase(game);
+  }
+  emitGameState(roomId);
+  scheduleVampirePhase(roomId);
 }
 
 function invalidateRoomResumeSession(socket) {
@@ -457,6 +510,13 @@ function advanceLingoTurn(roomId, timedOut = false) {
 function emitGameState(roomId) {
   const game = gameState.get(roomId);
   if (!game) return;
+  if (game.gameId === 'vampire') {
+    const room = rooms.get(roomId);
+    (room?.userOrder || []).forEach((socketId) => {
+      io.to(socketId).emit('game-state', vampire.publicState(game, socketId));
+    });
+    return;
+  }
   const payload = game.gameId === 'chess'
     ? publicChessState(game)
     : game.gameId === 'lingo' ? lingo.publicState(game)
@@ -479,7 +539,10 @@ function getTableList() {
         ? io.sockets.sockets.get(room.userOrder[1])?.displayName || 'Oyuncu'
         : null,
       playerCount: room.users.size,
-      status: room.users.size > 1 ? 'playing' : 'waiting'
+      maxPlayers: room.gameId === 'vampire' ? vampire.MAX_PLAYERS : 2,
+      status: room.gameId === 'vampire'
+        ? (gameState.get(roomId)?.phase && gameState.get(roomId).phase !== 'lobby' ? 'playing' : 'waiting')
+        : room.users.size > 1 ? 'playing' : 'waiting'
     }));
 }
 
@@ -522,6 +585,17 @@ function removeSocketFromRoom(socket) {
       clearRoomTimers(roomId);
       rooms.delete(roomId);
       gameState.delete(roomId);
+    } else if (room.isTable && room.gameId === 'vampire') {
+      const game = gameState.get(roomId);
+      if (game) {
+        vampire.markDisconnected(game, socket.id);
+        if (game.phase === 'lobby') {
+          emitVampireLobby(roomId);
+        } else {
+          emitGameState(roomId);
+          scheduleVampirePhase(roomId);
+        }
+      }
     } else if (room.isTable) {
       clearRoomTimers(roomId);
       const hostId = room.userOrder[0];
@@ -767,6 +841,7 @@ io.on('connection', (socket) => {
       const game = gameState.get(roomId);
       if (game?.player1 === previousSocketId) game.player1 = socket.id;
       if (game?.player2 === previousSocketId) game.player2 = socket.id;
+      if (game?.gameId === 'vampire') vampire.replacePlayerId(game, previousSocketId, socket.id);
       if (room.pendingGame?.player1 === previousSocketId) room.pendingGame.player1 = socket.id;
       if (previousSocket) previousSocket.roomId = null;
     }
@@ -780,6 +855,7 @@ io.on('connection', (socket) => {
     socket.join(roomId);
     const game = gameState.get(roomId);
     if (game?.gameId === 'lingo') scheduleLingoTurn(roomId);
+    if (game?.gameId === 'vampire') scheduleVampirePhase(roomId);
     if (game?.clockMinutes) scheduleGameClock(roomId, game);
 
     socket.to(roomId).emit('user-joined', { id: socket.id, name: socket.displayName });
@@ -845,9 +921,9 @@ io.on('connection', (socket) => {
     const timeMinutes = ['chess', 'backgammon'].includes(gameId) && [0, 5, 10, 15].includes(requestedTime)
       ? requestedTime
       : 0;
-    const vsBot = !!(selection && typeof selection === 'object' && selection.vsBot);
+    const vsBot = gameId !== 'vampire' && !!(selection && typeof selection === 'object' && selection.vsBot);
     const botLevel = botAi.clampLevel(selection && typeof selection === 'object' ? selection.botLevel : 5);
-    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory'].includes(gameId)) {
+    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory', 'vampire'].includes(gameId)) {
       socket.emit('table-error', 'Bu oyun türü kullanılamıyor.');
       return;
     }
@@ -868,13 +944,21 @@ io.on('connection', (socket) => {
       botName: vsBot ? botAi.botDisplayName(botLevel) : null,
       users: new Set(),
       userOrder: [],
-      pendingGame: vsBot
+      pendingGame: vsBot || gameId === 'vampire'
         ? null
         : { gameId, wordLength, boardSize, timeMinutes, player1: socket.id, playerName: socket.displayName }
     };
     rooms.set(roomId, room);
     const resumeToken = addSocketToRoom(socket, roomId, room);
     socket.emit('table-joined', { roomId, gameId, vsBot, botLevel: room.botLevel, botName: room.botName, resumeToken });
+
+    if (gameId === 'vampire') {
+      const game = vampire.createLobby(socket.id, socket.displayName);
+      gameState.set(roomId, game);
+      emitGameState(roomId);
+      emitTableList();
+      return;
+    }
 
     if (vsBot) {
       const game = createGameById(gameId, { wordLength, boardSize, timeMinutes });
@@ -902,6 +986,20 @@ io.on('connection', (socket) => {
       return;
     }
     const room = rooms.get(roomId);
+    if (room?.isTable && room.gameId === 'vampire' && !room.vsBot) {
+      const game = gameState.get(roomId);
+      if (!game || game.phase !== 'lobby' || room.users.size >= vampire.MAX_PLAYERS) {
+        socket.emit('table-error', 'Bu masa dolu veya oyun başladı. Lütfen başka bir masa seç.');
+        emitTableList();
+        return;
+      }
+      const resumeToken = addSocketToRoom(socket, roomId, room);
+      vampire.syncLobbyPlayers(game, seatedPlayersForRoom(room));
+      socket.emit('table-joined', { roomId, gameId: room.gameId, resumeToken });
+      emitGameState(roomId);
+      emitTableList();
+      return;
+    }
     if (!room?.isTable || room.vsBot || !room.pendingGame || room.users.size !== 1) {
       socket.emit('table-error', 'Bu masa artık açık değil. Lütfen başka bir masa seç.');
       emitTableList();
@@ -985,7 +1083,7 @@ io.on('connection', (socket) => {
       ? requestedTime
       : 0;
     if (!socket.roomId || !gameId) return;
-    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory'].includes(gameId)) return;
+    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory', 'vampire'].includes(gameId)) return;
     const room = rooms.get(socket.roomId);
     const game = gameState.get(socket.roomId);
     if (!room || (game?.player1 && game?.player2)) return;
@@ -1101,6 +1199,44 @@ io.on('connection', (socket) => {
     if (!lingo.submitGuess(game, socket.id, rawGuess)) return;
     notifyGameUpdate(socket.roomId);
     scheduleLingoTurn(socket.roomId);
+  });
+
+  socket.on('vampire-start', () => {
+    if (!socket.roomId) return;
+    const room = rooms.get(socket.roomId);
+    const game = gameState.get(socket.roomId);
+    if (!room || !game || game.gameId !== 'vampire') return;
+    vampire.syncLobbyPlayers(game, seatedPlayersForRoom(room));
+    const error = vampire.startGame(game, socket.id);
+    if (error) {
+      socket.emit('table-error', error);
+      return;
+    }
+    emitGameState(socket.roomId);
+    scheduleVampirePhase(socket.roomId);
+    emitTableList();
+  });
+
+  socket.on('vampire-restart', () => {
+    if (!socket.roomId) return;
+    const room = rooms.get(socket.roomId);
+    const game = gameState.get(socket.roomId);
+    if (!room || !game || game.gameId !== 'vampire') return;
+    const error = vampire.restartGame(game, socket.id, seatedPlayersForRoom(room));
+    if (error) {
+      socket.emit('table-error', error);
+      return;
+    }
+    emitGameState(socket.roomId);
+    scheduleVampirePhase(socket.roomId);
+    emitTableList();
+  });
+
+  socket.on('game-vampire-action', (action) => {
+    if (!socket.roomId || !action) return;
+    const game = gameState.get(socket.roomId);
+    if (!vampire.applyAction(game, socket.id, action)) return;
+    afterVampireAction(socket.roomId);
   });
 
   socket.on('game-memory-flip', (rawIndex) => {

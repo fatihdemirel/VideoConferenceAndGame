@@ -114,6 +114,7 @@ const catalogMemorySize = document.getElementById('catalogMemorySize');
 const createMemoryGameBtn = document.getElementById('createMemoryGameBtn');
 const catalogClockMinutes = document.getElementById('catalogClockMinutes');
 const gameActiveBackgammon = document.getElementById('gameActiveBackgammon');
+const gameActiveVampire = document.getElementById('gameActiveVampire');
 const backgammonResetBtn = document.getElementById('backgammonResetBtn');
 const backgammonRollBtn = document.getElementById('backgammonRollBtn');
 const backgammonStateRoot = document.getElementById('gameActiveBackgammon');
@@ -169,7 +170,7 @@ let pendingGame = null; // { gameId, player1 }
 let activeClockState = null;
 const audioAnalysers = {}; // participantId -> { context, analyser, source, animationId }
 
-const GAME_NAMES = { tictactoe: 'XOX', battleship: 'Amiral Battı', chess: 'Satranç', backgammon: 'Tavla', lingo: 'Lingo', memory: 'Aynısını Bul' };
+const GAME_NAMES = { tictactoe: 'XOX', battleship: 'Amiral Battı', chess: 'Satranç', backgammon: 'Tavla', lingo: 'Lingo', memory: 'Aynısını Bul', vampire: 'Vampir Köylü' };
 const iceServers = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' }
@@ -239,7 +240,7 @@ function enterTableRoom({ roomId, gameId, vsBot, botName, resumeToken }) {
   tableGameLabel.textContent = vsBot && botName ? `${gameName} · ${botName}` : gameName;
   connectionStatus.textContent = vsBot ? 'Bot hazır' : 'Bağlanıyor...';
   connectionStatus.classList.toggle('connected', !!vsBot);
-  showGameView('pending');
+  showGameView(gameId === 'vampire' ? 'active' : 'pending', gameId === 'vampire' ? 'vampire' : undefined);
   keepGameScreenAwake();
   history.replaceState({}, '', window.location.pathname);
   updateMediaButtons();
@@ -338,14 +339,16 @@ function renderTableList(tables) {
   tableList.replaceChildren();
   tableCount.textContent = `${tables.length} masa`;
   emptyTables.classList.toggle('hidden', tables.length > 0);
-  const icons = { chess: '♞', tictactoe: '✕', battleship: '⚓', lingo: '🔤', memory: '🧩' };
-  const descriptions = {
-    chess: 'Strateji · 2 oyuncu',
-    tictactoe: 'Hızlı oyun · 2 oyuncu',
-    battleship: 'Filo savaşı · 2 oyuncu',
-    lingo: 'Kelime tahmini · 2 oyuncu',
-    memory: 'Hafıza eşleştirme · 2 oyuncu'
-  };
+    const icons = { chess: '♞', tictactoe: '✕', battleship: '⚓', lingo: '🔤', memory: '🧩', vampire: '🧛', backgammon: '⚄' };
+    const descriptions = {
+      chess: 'Strateji · 2 oyuncu',
+      tictactoe: 'Hızlı oyun · 2 oyuncu',
+      battleship: 'Filo savaşı · 2 oyuncu',
+      lingo: 'Kelime tahmini · 2 oyuncu',
+      memory: 'Hafıza eşleştirme · 2 oyuncu',
+      backgammon: 'Zar ve strateji · 2 oyuncu',
+      vampire: 'Sosyal kesif · 4-12 oyuncu'
+    };
 
   tables.forEach((table) => {
     const card = document.createElement('article');
@@ -366,7 +369,10 @@ function renderTableList(tables) {
 
     const seats = document.createElement('div');
     seats.className = 'table-seats';
-    [table.hostName, table.opponentName].forEach((playerName, index) => {
+    const seatNames = table.gameId === 'vampire'
+      ? [table.hostName, table.playerCount > 1 ? `${table.playerCount} oyuncu` : null]
+      : [table.hostName, table.opponentName];
+    seatNames.forEach((playerName, index) => {
       const seat = document.createElement('div');
       seat.className = `table-seat${playerName ? ' occupied' : ' empty'} ${index === 0 ? 'host-seat' : 'guest-seat'}`;
       seat.setAttribute('aria-label', playerName ? `Dolu sandalye: ${playerName}` : 'Boş sandalye');
@@ -389,20 +395,22 @@ function renderTableList(tables) {
 
     const meta = document.createElement('span');
     meta.className = 'table-card-meta';
+    const maxPlayers = table.maxPlayers || (table.gameId === 'vampire' ? 12 : 2);
     const description = table.gameId === 'lingo'
       ? `Kelime tahmini · ${table.wordLength || 5} harf · 2 oyuncu`
       : table.gameId === 'memory'
         ? `Hafıza eşleştirme · ${table.boardSize || '4x5'} · 2 oyuncu`
         : descriptions[table.gameId] || '2 oyuncu';
     const timeDescription = table.timeMinutes ? ` · ${table.timeMinutes} dk` : '';
-    meta.textContent = `${description}${timeDescription} · ${table.playerCount}/2 oyuncu`;
+    meta.textContent = `${description}${timeDescription} · ${table.playerCount}/${maxPlayers} oyuncu`;
 
     const action = document.createElement('button');
     action.type = 'button';
     action.className = 'btn btn-primary table-join-btn';
-    action.textContent = table.status === 'playing' ? 'Oyun sürüyor' : 'Masaya katıl';
-    action.disabled = table.status === 'playing';
-    if (table.status !== 'playing') {
+    const tableFull = table.gameId === 'vampire' && table.playerCount >= maxPlayers;
+    action.textContent = table.status === 'playing' ? 'Oyun sürüyor' : tableFull ? 'Masa dolu' : 'Masaya katıl';
+    action.disabled = table.status === 'playing' || tableFull;
+    if (!action.disabled) {
       action.addEventListener('click', () => {
         tableLobbyError.classList.add('hidden');
         socket.emit('table-join', table.roomId);
@@ -433,8 +441,14 @@ function selectNewTableGame(gameId) {
   const isLingo = gameId === 'lingo';
   const isMemory = gameId === 'memory';
   const hasClock = gameId === 'chess' || gameId === 'backgammon';
+  const isVampire = gameId === 'vampire';
   createTableOptions?.classList.toggle('hidden', !isLingo && !isMemory);
   createTableClockOptions?.classList.toggle('hidden', !hasClock);
+  createTableBotOptions?.classList.toggle('hidden', isVampire);
+  if (isVampire && newTableVsBot) {
+    newTableVsBot.checked = false;
+    syncBotLevelVisibility();
+  }
   newTableWordLength?.classList.toggle('hidden', !isLingo);
   newTableWordLengthLabel?.classList.toggle('hidden', !isLingo);
   newTableMemorySize?.classList.toggle('hidden', !isMemory);
@@ -457,6 +471,7 @@ openCreateTableModalBtn?.addEventListener('click', () => {
   document.querySelectorAll('.game-choice-card').forEach((card) => card.setAttribute('aria-pressed', 'false'));
   createTableOptions?.classList.add('hidden');
   createTableClockOptions?.classList.add('hidden');
+  createTableBotOptions?.classList.remove('hidden');
   newTableWordLength?.classList.add('hidden');
   newTableWordLengthLabel?.classList.add('hidden');
   newTableMemorySize?.classList.add('hidden');
@@ -499,6 +514,13 @@ socket.on('table-error', (message) => {
   if (createTableModal && !createTableModal.classList.contains('hidden')) {
     createTableModalError.textContent = message;
     createTableModalError.classList.remove('hidden');
+  } else if (!conference?.classList.contains('hidden')) {
+    const vampireStatus = document.getElementById('vampireStatus');
+    if (vampireStatus) vampireStatus.textContent = message;
+    else {
+      tableLobbyError.textContent = message;
+      tableLobbyError.classList.remove('hidden');
+    }
   } else {
     tableLobbyError.textContent = message;
     tableLobbyError.classList.remove('hidden');
@@ -627,9 +649,12 @@ function showGameView(mode, gameId) {
   gameActiveLingo?.classList.toggle('hidden', mode !== 'active' || gameId !== 'lingo');
   gameActiveMemory?.classList.toggle('hidden', mode !== 'active' || gameId !== 'memory');
   gameActiveBackgammon?.classList.toggle('hidden', mode !== 'active' || gameId !== 'backgammon');
+  gameActiveVampire?.classList.toggle('hidden', mode !== 'active' || gameId !== 'vampire');
   gamePanel?.classList.toggle('game-panel-chess', mode === 'active' && gameId === 'chess');
   gamePanel?.classList.toggle('game-panel-backgammon', mode === 'active' && gameId === 'backgammon');
   gamePanel?.classList.toggle('game-panel-lingo', mode === 'active' && gameId === 'lingo');
+  gamePanel?.classList.toggle('game-panel-vampire', mode === 'active' && gameId === 'vampire');
+  conference?.classList.toggle('vampire-layout', mode === 'active' && gameId === 'vampire');
 }
 
 function isAnyGameActive() {
@@ -638,7 +663,8 @@ function isAnyGameActive() {
     || !gameActiveChess?.classList.contains('hidden')
     || !gameActiveLingo?.classList.contains('hidden')
     || !gameActiveMemory?.classList.contains('hidden')
-    || !gameActiveBackgammon?.classList.contains('hidden');
+    || !gameActiveBackgammon?.classList.contains('hidden')
+    || !gameActiveVampire?.classList.contains('hidden');
 }
 
 document.querySelectorAll('.game-catalog-item')?.forEach((btn) => {
@@ -702,6 +728,13 @@ socket.on('game-pending-cleared', () => {
 });
 
 socket.on('game-state', (state) => {
+  if (state?.gameId === 'vampire') {
+    pendingGame = null;
+    showGameView('active', 'vampire');
+    keepGameScreenAwake();
+    renderVampireState(state);
+    return;
+  }
   if (state?.player1 && state?.player2) {
     pendingGame = null;
     const gid = state.gameId || 'tictactoe';
@@ -733,6 +766,7 @@ socket.on('game-state', (state) => {
     renderLingoState(null);
     renderMemoryState(null);
     renderBackgammonState(null);
+    renderVampireState(null);
     activeClockState = null;
     updateGameClockDisplays();
   }
@@ -995,6 +1029,7 @@ function addParticipantPlaceholder(userId) {
   wrapper.appendChild(placeholder);
   wrapper.appendChild(label);
   remoteVideos.appendChild(wrapper);
+  if (typeof syncVampireMediaTiles === 'function') syncVampireMediaTiles();
 }
 
 function createParticipantPlaceholder(userId) {
@@ -1095,6 +1130,7 @@ function addRemoteVideo(userId, stream) {
   }
 
   if (stream?.getAudioTracks().length) setupAudioLevelDetection(userId, stream);
+  if (typeof syncVampireMediaTiles === 'function') syncVampireMediaTiles();
 }
 
 // Uzak katılımcıda kamera kapatıldığında placeholder göster (siyah ekran kalmasın)
@@ -1113,6 +1149,7 @@ function showRemotePlaceholder(userId) {
     v.style.display = 'none';
     v.srcObject = null; // Siyah kare kalmaması için stream'i kaldır
   }
+  if (typeof syncVampireMediaTiles === 'function') syncVampireMediaTiles();
 }
 
 // Uzak videoyu kaldır
@@ -1350,6 +1387,7 @@ function updateMediaButtons() {
   toggleVideoBtn?.setAttribute('aria-label', videoLabel);
   if (toggleVideoBtn) toggleVideoBtn.title = videoLabel;
   updateLocalVideoPlaceholder();
+  if (typeof syncVampireMediaTiles === 'function') syncVampireMediaTiles();
 }
 
 // Renegotiation sırasında onnegotiationneeded'ın çift offer göndermesini engelle

@@ -80,6 +80,9 @@
             <button class="game-choice-card" type="button" data-game="memory" aria-pressed="false">
               <span aria-hidden="true">🧩</span><strong>Aynısını Bul</strong><small>Hafıza eşleştirme</small>
             </button>
+            <button class="game-choice-card" type="button" data-game="vampire" aria-pressed="false">
+              <span aria-hidden="true">🧛</span><strong>Vampir Köylü</strong><small>4-12 oyuncu · sosyal kesif</small>
+            </button>
           </div>
           <div id="createTableOptions" class="create-table-options hidden">
             <label id="newTableWordLengthLabel" class="hidden" for="newTableWordLength">Lingo kelime uzunluğu</label>
@@ -382,6 +385,25 @@
             <div id="memoryBoard" class="memory-board" aria-label="Eşleştirme kartları"></div>
             <button id="memoryResetBtn" class="btn btn-icon game-reset-btn">Yeni oyun</button>
           </div>
+          <div id="gameActiveVampire" class="game-active game-vampire hidden">
+            <div class="vampire-stage">
+              <div class="vampire-phase-row">
+                <div>
+                  <span class="eyebrow">Aşama</span>
+                  <h3 id="vampirePhase">Bekleme</h3>
+                </div>
+                <time id="vampireTimer" class="vampire-timer">--:--</time>
+              </div>
+              <p id="vampireRole" class="vampire-role">Oyuncular bekleniyor</p>
+              <p id="vampireStatus" class="vampire-status">Masaya oyuncular gelince masa sahibi oyunu başlatabilir.</p>
+            </div>
+            <div id="vampirePlayers" class="vampire-players" aria-label="Oyuncular"></div>
+            <pre id="vampireLog" class="vampire-log" aria-live="polite"></pre>
+            <div class="vampire-actions">
+              <button id="vampireStartBtn" class="btn btn-primary hidden" type="button">Oyunu başlat</button>
+              <button id="vampireResetBtn" class="btn btn-icon game-reset-btn hidden" type="button">Yeniden başlat</button>
+            </div>
+          </div>
         </div>
         <aside id="connectionsRail" class="connections-rail" aria-label="Bağlantılar">
           <div class="connections-header">
@@ -468,5 +490,6 @@
   <script src="games/backgammon.js"></script>
   <script src="games/lingo.js"></script>
   <script src="games/memory.js"></script>
+  <script src="games/vampire.js"></script>
 </body>
 </html>
