@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lingo kelimeleri</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="word-admin">
+    <header class="word-admin-header">
+      <div>
+        <span class="eyebrow">LİNGO</span>
+        <h1>Kelime listesi</h1>
+        <p>Eklediğin ve çıkardığın kelimeler bir sonraki oyunda kullanılır.</p>
+      </div>
+    </header>
+
+    <section class="word-admin-panel">
+      <form id="addWordForm" class="word-add-form">
+        <label for="newWord">Yeni kelime</label>
+        <div class="word-add-row">
+          <input id="newWord" name="word" type="text" maxlength="8" placeholder="Örneğin KALEM" autocomplete="off" required>
+          <button class="btn btn-primary" type="submit">Ekle</button>
+        </div>
+        <small>4 ile 8 harf, yalnızca Türkçe harfler.</small>
+      </form>
+      <p id="wordMessage" class="word-message" role="status"></p>
+
+      <div class="word-toolbar">
+        <div id="lengthFilters" class="word-filters" role="group" aria-label="Harf sayısı"></div>
+        <label class="word-search">
+          <span>Ara</span>
+          <input id="wordSearch" type="search" placeholder="Kelime ara" autocomplete="off">
+        </label>
+      </div>
+
+      <p id="wordSummary" class="word-summary"></p>
+      <ul id="wordList" class="word-list"></ul>
+      <div class="word-pager">
+        <button id="prevPage" class="btn btn-icon" type="button">Önceki</button>
+        <span id="pageLabel"></span>
+        <button id="nextPage" class="btn btn-icon" type="button">Sonraki</button>
+      </div>
+    </section>
+  </div>
+  <script src="lingo-kelimeler.js"></script>
+</body>
+</html>

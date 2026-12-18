@@ -3,3 +3,6 @@ node_modules/
 
 # Sertifika dosyaları (cert/ klasörü)
 cert/*.pem
+
+data/*.db-wal
+data/*.db-shm

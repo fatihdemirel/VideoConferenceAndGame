@@ -39,6 +39,40 @@ const memory = require('./games/memory');
 const backgammon = require('./games/backgammon');
 const vampire = require('./games/vampire');
 const botAi = require('./games/bot');
+const lingoWords = require('./games/lingo-db');
+
+app.use(express.json());
+
+app.get('/lingo-kelimeler', (req, res) => {
+  res.sendFile(path.join(CLIENT_DIR, 'lingo-kelimeler.html'));
+});
+
+app.get('/api/lingo/words', (req, res) => {
+  const result = lingoWords.listWords({
+    length: req.query.length,
+    search: req.query.q,
+    limit: req.query.limit,
+    offset: req.query.offset
+  });
+  res.json({ ...result, counts: lingoWords.wordCounts() });
+});
+
+app.post('/api/lingo/words', (req, res) => {
+  const result = lingoWords.addWord(req.body?.word);
+  if (!result.ok) {
+    res.status(400).json(result);
+    return;
+  }
+  res.status(201).json({ ...result, counts: lingoWords.wordCounts() });
+});
+
+app.delete('/api/lingo/words/:id', (req, res) => {
+  if (!lingoWords.removeWord(req.params.id)) {
+    res.status(404).json({ ok: false, error: 'Kelime bulunamadı.' });
+    return;
+  }
+  res.json({ ok: true, counts: lingoWords.wordCounts() });
+});
 
 // Statik dosyalar (ön yüz)
 app.use(express.static(CLIENT_DIR));
@@ -68,6 +102,7 @@ const cameraPublishers = new Map();
 const cameraViewers = new Map();
 const pendingCameraPublishers = new Map();
 const cameraPasswordAttempts = new Map();
+const LINGO_EMPTY_MESSAGE = 'Bu harf sayısında Lingo kelimesi yok. Kelime ekranından kelime ekleyin.';
 const CAMERA_PASSWORD_ATTEMPT_LIMIT = 5;
 const CAMERA_PASSWORD_ATTEMPT_WINDOW_MS = 60 * 1000;
 
@@ -84,7 +119,10 @@ function createGameById(gameId, {
   if (gameId === 'battleship') game = battleship.getInitialState(keepScores, previous, forcePlacement, startingPlayer);
   else if (gameId === 'chess') game = getInitialChessState(keepScores, previous, startingPlayer);
   else if (gameId === 'backgammon') game = backgammon.getInitialState(keepScores, previous, startingPlayer);
-  else if (gameId === 'lingo') game = lingo.getInitialState(wordLength, keepScores, previous, startingPlayer);
+  else if (gameId === 'lingo') {
+    if (!lingo.getWords(wordLength).length) return null;
+    game = lingo.getInitialState(wordLength, keepScores, previous, startingPlayer);
+  }
   else if (gameId === 'memory') game = memory.getInitialState(boardSize, keepScores, previous, startingPlayer);
   else if (gameId === 'vampire') game = vampire.createLobby(previous?.hostId || null, previous?.players?.[0]?.name || 'Oyuncu');
   else game = ticTacToe.getInitialState(keepScores, previous, startingPlayer);
@@ -614,11 +652,16 @@ function removeSocketFromRoom(socket) {
       const game = gameState.get(roomId);
       if (game && (game.player1 === socket.id || game.player2 === socket.id)) {
         clearRoomTimers(roomId);
-        gameState.set(roomId, createGameById(game.gameId, {
+        const nextGame = createGameById(game.gameId, {
           wordLength: game.wordLength,
           boardSize: game.boardSize,
           timeMinutes: game.clockMinutes
-        }));
+        });
+        if (!nextGame) {
+          socket.emit('table-error', LINGO_EMPTY_MESSAGE);
+          return;
+        }
+        gameState.set(roomId, nextGame);
         delete room.pendingGame;
         io.to(roomId).emit('game-pending-cleared');
         emitGameState(roomId);
@@ -928,6 +971,11 @@ io.on('connection', (socket) => {
       return;
     }
 
+    if (gameId === 'lingo' && !lingo.getWords(wordLength).length) {
+      socket.emit('table-error', LINGO_EMPTY_MESSAGE);
+      return;
+    }
+
     let roomId;
     do {
       roomId = `table-${crypto.randomBytes(4).toString('hex')}`;
@@ -962,6 +1010,10 @@ io.on('connection', (socket) => {
 
     if (vsBot) {
       const game = createGameById(gameId, { wordLength, boardSize, timeMinutes });
+      if (!game) {
+        socket.emit('table-error', LINGO_EMPTY_MESSAGE);
+        return;
+      }
       game.player1 = socket.id;
       game.player2 = room.botId;
       gameState.set(roomId, game);
@@ -1007,13 +1059,17 @@ io.on('connection', (socket) => {
     }
 
     const { gameId, player1 } = room.pendingGame;
-    const resumeToken = addSocketToRoom(socket, roomId, room);
-    delete room.pendingGame;
     const game = createGameById(gameId, {
       wordLength: room.wordLength,
       boardSize: room.boardSize,
       timeMinutes: room.timeMinutes
     });
+    if (!game) {
+      socket.emit('table-error', LINGO_EMPTY_MESSAGE);
+      return;
+    }
+    const resumeToken = addSocketToRoom(socket, roomId, room);
+    delete room.pendingGame;
     game.player1 = player1;
     game.player2 = socket.id;
     gameState.set(roomId, game);
@@ -1102,9 +1158,13 @@ io.on('connection', (socket) => {
     if (!room?.pendingGame || room.pendingGame.gameId !== gameId) return;
     if (room.pendingGame.player1 === socket.id) return;
     const { player1, wordLength, boardSize, timeMinutes } = room.pendingGame;
+    const g = createGameById(gameId, { wordLength, boardSize, timeMinutes });
+    if (!g) {
+      socket.emit('table-error', LINGO_EMPTY_MESSAGE);
+      return;
+    }
     delete room.pendingGame;
     room.timeMinutes = timeMinutes || 0;
-    const g = createGameById(gameId, { wordLength, boardSize, timeMinutes });
     g.player1 = player1;
     g.player2 = socket.id;
     if (gameId === 'battleship') g.phase = 'placement';
@@ -1275,6 +1335,10 @@ io.on('connection', (socket) => {
       timeMinutes: prev?.clockMinutes,
       startingPlayer
     });
+    if (!g) {
+      io.to(roomId).emit('table-error', LINGO_EMPTY_MESSAGE);
+      return;
+    }
     g.player1 = prev?.player1 ?? null;
     g.player2 = prev?.player2 ?? null;
     gameState.set(roomId, g);

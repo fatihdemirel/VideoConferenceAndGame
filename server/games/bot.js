@@ -295,7 +295,8 @@ function matchesLingoFeedback(word, guessEntry) {
 }
 
 function chooseLingoGuess(game, level) {
-  const answers = (lingo.WORDS[game.wordLength] || lingo.WORDS[5]).map(lingo.normalizeWord);
+  const answers = lingo.getWords(game.wordLength).map(lingo.normalizeWord);
+  if (!answers.length) return null;
   const used = new Set(game.guesses.filter((g) => g.guess).map((g) => g.guess));
 
   if (clampLevel(level) >= 10 && Math.random() < 0.55) {
@@ -421,7 +422,8 @@ function chooseAction(game, level, botId) {
     case 'lingo': {
       const myTurn = game.currentTurn === 'player1' ? game.player1 : game.player2;
       if (myTurn !== botId) return null;
-      return { type: 'lingo', guess: chooseLingoGuess(game, lv) };
+      const guess = chooseLingoGuess(game, lv);
+      return guess ? { type: 'lingo', guess } : null;
     }
     case 'memory': {
       const myTurn = game.currentTurn === 'player1' ? game.player1 : game.player2;

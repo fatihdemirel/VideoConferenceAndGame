@@ -58,19 +58,40 @@ function seedWords(wordsByLength) {
   seed(wordsByLength);
 }
 
-function listWords({ length, search } = {}) {
-  let sql = 'SELECT id, word, length, created_at FROM lingo_words WHERE 1 = 1';
+function wordWhere({ length, search } = {}) {
+  let sql = ' WHERE 1 = 1';
   const params = [];
   if ([4, 5, 6, 7, 8].includes(Number(length))) {
     sql += ' AND length = ?';
     params.push(Number(length));
   }
   if (typeof search === 'string' && search.trim()) {
-    sql += ' AND normalized_word LIKE ?';
-    params.push(`%${normalizeWord(search)}%`);
+    const term = normalizeWord(search).replace(/[\\%_]/g, (char) => `\\${char}`);
+    sql += " AND normalized_word LIKE ? ESCAPE '\\'";
+    params.push(`%${term}%`);
   }
-  sql += ' ORDER BY length ASC, normalized_word ASC';
-  return db.prepare(sql).all(...params);
+  return { sql, params };
+}
+
+function listWords({ length, search, limit = 80, offset = 0 } = {}) {
+  const pageSize = Math.min(200, Math.max(1, Number(limit) || 80));
+  const pageOffset = Math.max(0, Number(offset) || 0);
+  const { sql, params } = wordWhere({ length, search });
+  const total = db.prepare(`SELECT COUNT(*) AS total FROM lingo_words${sql}`).get(...params).total;
+  const words = db.prepare(
+    `SELECT id, word, length, created_at FROM lingo_words${sql} ORDER BY length ASC, normalized_word ASC LIMIT ? OFFSET ?`
+  ).all(...params, pageSize, pageOffset);
+  return { words, total, limit: pageSize, offset: pageOffset };
+}
+
+function wordCounts() {
+  const rows = db.prepare('SELECT length, COUNT(*) AS count FROM lingo_words GROUP BY length').all();
+  const counts = { 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
+  rows.forEach((row) => {
+    counts[row.length] = row.count;
+  });
+  counts.total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  return counts;
 }
 
 function addWord(value) {
@@ -93,4 +114,14 @@ function getWordsByLength(length) {
   return db.prepare('SELECT normalized_word AS word FROM lingo_words WHERE length = ? ORDER BY normalized_word').all(numericLength).map((row) => row.word);
 }
 
-module.exports = { DB_PATH, normalizeWord, validateWord, seedWords, listWords, addWord, removeWord, getWordsByLength };
+module.exports = {
+  DB_PATH,
+  normalizeWord,
+  validateWord,
+  seedWords,
+  listWords,
+  wordCounts,
+  addWord,
+  removeWord,
+  getWordsByLength
+};
