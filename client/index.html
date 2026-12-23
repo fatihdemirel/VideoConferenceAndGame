@@ -400,15 +400,19 @@
               <span id="unoStatus" class="game-status">Bekleniyor...</span>
             </div>
             <div class="uno-table">
-              <button id="unoDrawBtn" class="btn" type="button">Çek</button>
+              <button id="unoDrawBtn" class="uno-draw-card" type="button" aria-label="Kart çek">
+                <span class="uno-deck-logo" aria-hidden="true">UNO</span>
+                <span class="uno-draw-label" aria-hidden="true">Çek</span>
+              </button>
               <div id="unoPile" class="uno-card pile wild" aria-label="Atılan kart"></div>
               <button id="unoPassBtn" class="btn hidden" type="button">Pas</button>
             </div>
             <div id="unoColors" class="uno-colors hidden">
-              <button type="button" class="uno-card r" data-color="r">K</button>
-              <button type="button" class="uno-card y" data-color="y">S</button>
-              <button type="button" class="uno-card g" data-color="g">Y</button>
-              <button type="button" class="uno-card b" data-color="b">M</button>
+              <span class="uno-color-prompt">Renk seç</span>
+              <button type="button" class="uno-color-choice r" data-color="r" aria-label="Kırmızı"></button>
+              <button type="button" class="uno-color-choice y" data-color="y" aria-label="Sarı"></button>
+              <button type="button" class="uno-color-choice g" data-color="g" aria-label="Yeşil"></button>
+              <button type="button" class="uno-color-choice b" data-color="b" aria-label="Mavi"></button>
             </div>
             <div id="unoHand" class="uno-hand" aria-label="Elindeki kartlar"></div>
             <button id="unoResetBtn" class="btn btn-icon game-reset-btn" type="button">Yeni oyun</button>

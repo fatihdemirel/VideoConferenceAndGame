@@ -122,7 +122,7 @@ function renderChessState(state) {
     const piece = state.board[sq];
     const f = sq % 8;
     const r = Math.floor(sq / 8);
-    const light = (f + r) % 2 === 1;
+    const light = (f + r) % 2 === 0;
     const el = document.createElement('div');
     el.className = 'chess-square ' + (light ? 'light' : 'dark');
     el.dataset.index = String(sq);

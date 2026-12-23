@@ -7,6 +7,13 @@ const unoPassBtn = document.getElementById('unoPassBtn');
 const unoColors = document.getElementById('unoColors');
 const unoResetBtn = document.getElementById('unoResetBtn');
 const UNO_COLOR_NAMES = { r: 'Kırmızı', y: 'Sarı', g: 'Yeşil', b: 'Mavi' };
+const UNO_VALUE_NAMES = {
+  skip: 'Pas geç',
+  reverse: 'Yön değiştir',
+  draw2: '2 kart çek',
+  wild: 'Renk seç',
+  draw4: '4 kart çek'
+};
 
 function unoLabel(card) {
   if (!card) return '';
@@ -16,6 +23,30 @@ function unoLabel(card) {
   if (card.value === 'wild') return '★';
   if (card.value === 'draw4') return '+4';
   return String(card.value);
+}
+
+function createUnoCardFace(card) {
+  const face = document.createElement('span');
+  face.className = 'uno-card-face';
+  face.setAttribute('aria-hidden', 'true');
+
+  const label = card.value === 'wild' ? 'WILD'
+    : card.value === 'draw4' ? '+4'
+      : unoLabel(card);
+  const cornerTop = document.createElement('span');
+  cornerTop.className = 'uno-card-corner top';
+  cornerTop.textContent = label;
+
+  const center = document.createElement('span');
+  center.className = 'uno-card-center';
+  center.textContent = card.value === 'wild' ? 'WILD' : unoLabel(card);
+
+  const cornerBottom = document.createElement('span');
+  cornerBottom.className = 'uno-card-corner bottom';
+  cornerBottom.textContent = label;
+
+  face.append(cornerTop, center, cornerBottom);
+  return face;
 }
 
 function renderUnoState(state) {
@@ -31,17 +62,24 @@ function renderUnoState(state) {
   }
   const top = state?.top;
   if (unoPile) {
-    unoPile.className = `uno-card pile ${state?.currentColor || top?.color || 'wild'}`;
-    unoPile.textContent = unoLabel(top);
-    unoPile.title = state?.currentColor ? UNO_COLOR_NAMES[state.currentColor] : '';
+    unoPile.className = `uno-card pile ${top?.color || 'wild'} ${top ? `value-${top.value}` : ''}`;
+    unoPile.replaceChildren();
+    if (top) unoPile.appendChild(createUnoCardFace(top));
+    unoPile.title = state?.currentColor ? `Seçilen renk: ${UNO_COLOR_NAMES[state.currentColor]}` : '';
   }
   const playable = new Set(state?.playable || []);
   unoHand.replaceChildren();
-  (state?.hand || []).forEach((card) => {
+  const hand = state?.hand || [];
+  const middle = (hand.length - 1) / 2;
+  const step = hand.length > 1 ? Math.min(3.2, 24 / (hand.length - 1)) : 0;
+  hand.forEach((card, index) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `uno-card ${card.color || 'wild'}`;
-    button.textContent = unoLabel(card);
+    button.className = `uno-card ${card.color || 'wild'} value-${card.value}`;
+    button.style.setProperty('--fan-angle', `${(index - middle) * step}deg`);
+    button.style.setProperty('--fan-lift', `${Math.abs(index - middle) * -1.5}px`);
+    button.setAttribute('aria-label', `${card.color ? `${UNO_COLOR_NAMES[card.color]} ` : ''}${UNO_VALUE_NAMES[card.value] || card.value}`);
+    button.appendChild(createUnoCardFace(card));
     button.disabled = !playable.has(card.id);
     button.addEventListener('click', () => {
       if (!card.color) {
