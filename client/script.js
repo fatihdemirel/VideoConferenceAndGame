@@ -49,6 +49,8 @@ const leaveConfirmCancelBtn = document.getElementById('leaveConfirmCancelBtn');
 const leaveConfirmConfirmBtn = document.getElementById('leaveConfirmConfirmBtn');
 const toggleMuteBtn = document.getElementById('toggleMuteBtn');
 const toggleVideoBtn = document.getElementById('toggleVideoBtn');
+const bottomToggleMuteBtn = document.getElementById('bottomToggleMuteBtn');
+const bottomToggleVideoBtn = document.getElementById('bottomToggleVideoBtn');
 const permissionModal = document.getElementById('permissionModal');
 const permissionModalText = document.getElementById('permissionModalText');
 const permissionRetryBtn = document.getElementById('permissionRetryBtn');
@@ -64,7 +66,6 @@ const gamePanel = document.getElementById('gamePanel');
 const headerMenuBtn = document.getElementById('headerMenuBtn');
 const headerMenuOverlay = document.getElementById('headerMenuOverlay');
 const cameraMenuBtn = document.getElementById('cameraMenuBtn');
-const cameraMenuCloseBtn = document.getElementById('cameraMenuCloseBtn');
 const connectionsRail = document.getElementById('connectionsRail');
 const gameCatalog = document.getElementById('gameCatalog');
 const gamePending = document.getElementById('gamePending');
@@ -636,9 +637,9 @@ headerMenuOverlay?.addEventListener('click', (e) => {
 
 function setCameraMenuOpen(isOpen) {
   connectionsRail?.classList.toggle('is-open', isOpen);
-  connectionsRail?.setAttribute('role', isOpen ? 'dialog' : 'complementary');
-  connectionsRail?.setAttribute('aria-modal', String(isOpen));
-  document.body.classList.toggle('camera-overlay-open', isOpen);
+  connectionsRail?.setAttribute('role', 'complementary');
+  connectionsRail?.setAttribute('aria-hidden', String(!isOpen));
+  connectionsRail?.removeAttribute('aria-modal');
   cameraMenuBtn?.setAttribute('aria-expanded', String(isOpen));
   cameraMenuBtn?.setAttribute('aria-label', isOpen ? 'Kameraları kapat' : 'Kameraları aç');
   cameraMenuBtn?.setAttribute('title', isOpen ? 'Kameraları kapat' : 'Kameraları aç');
@@ -647,16 +648,6 @@ function setCameraMenuOpen(isOpen) {
 cameraMenuBtn?.addEventListener('click', () => {
   const isOpen = !connectionsRail?.classList.contains('is-open');
   setCameraMenuOpen(isOpen);
-  if (isOpen) cameraMenuCloseBtn?.focus();
-});
-
-cameraMenuCloseBtn?.addEventListener('click', () => {
-  setCameraMenuOpen(false);
-  cameraMenuBtn?.focus();
-});
-
-window.addEventListener('resize', () => {
-  if (window.innerWidth > 900) setCameraMenuOpen(false);
 });
 
 // Chat panel
@@ -1474,14 +1465,18 @@ function updateMediaButtons() {
   const videoIsOff = !hasVideo || isVideoOff;
   const muteLabel = muteIsOff ? 'Mikrofonu aç' : 'Mikrofonu kapat';
   const videoLabel = videoIsOff ? 'Kamerayı aç' : 'Kamerayı kapat';
-  toggleMuteBtn?.classList.toggle('is-off', muteIsOff);
-  toggleMuteBtn?.setAttribute('aria-pressed', String(!muteIsOff));
-  toggleMuteBtn?.setAttribute('aria-label', muteLabel);
-  if (toggleMuteBtn) toggleMuteBtn.title = muteLabel;
-  toggleVideoBtn?.classList.toggle('is-off', videoIsOff);
-  toggleVideoBtn?.setAttribute('aria-pressed', String(!videoIsOff));
-  toggleVideoBtn?.setAttribute('aria-label', videoLabel);
-  if (toggleVideoBtn) toggleVideoBtn.title = videoLabel;
+  [toggleMuteBtn, bottomToggleMuteBtn].forEach((button) => {
+    button?.classList.toggle('is-off', muteIsOff);
+    button?.setAttribute('aria-pressed', String(!muteIsOff));
+    button?.setAttribute('aria-label', muteLabel);
+    if (button) button.title = muteLabel;
+  });
+  [toggleVideoBtn, bottomToggleVideoBtn].forEach((button) => {
+    button?.classList.toggle('is-off', videoIsOff);
+    button?.setAttribute('aria-pressed', String(!videoIsOff));
+    button?.setAttribute('aria-label', videoLabel);
+    if (button) button.title = videoLabel;
+  });
   updateLocalVideoPlaceholder();
   if (typeof syncVampireMediaTiles === 'function') syncVampireMediaTiles();
 }
@@ -1609,8 +1604,8 @@ async function requestMediaWithRetry(type) {
   }
 }
 
-// Mikrofon aç/kapa - mobilde getUserMedia tıklamada HEMEN çağrılmalı (await öncesi)
-toggleMuteBtn.addEventListener('click', () => {
+// Mikrofon aç/kapa - getUserMedia doğrudan tıklama sırasında çağrılmalı.
+function toggleMicrophone() {
   const hasAudio = localStream?.getAudioTracks().length > 0;
   if (!hasAudio) {
     const promise = navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1632,10 +1627,10 @@ toggleMuteBtn.addEventListener('click', () => {
   isMuted = !isMuted;
   localStream.getAudioTracks().forEach(track => { track.enabled = !isMuted; });
   updateMediaButtons();
-});
+}
 
-// Kamera aç/kapa - mobilde getUserMedia tıklamada HEMEN çağrılmalı (await öncesi)
-toggleVideoBtn.addEventListener('click', () => {
+// Kamera aç/kapa - getUserMedia doğrudan tıklama sırasında çağrılmalı.
+function toggleCamera() {
   const hasVideo = localStream?.getVideoTracks().length > 0;
   if (!hasVideo) {
     const promise = navigator.mediaDevices.getUserMedia({ video: true });
@@ -1668,4 +1663,11 @@ toggleVideoBtn.addEventListener('click', () => {
   }
   updateMediaButtons();
   updateLocalVideoPlaceholder();
+}
+
+[toggleMuteBtn, bottomToggleMuteBtn].forEach((button) => {
+  button?.addEventListener('click', toggleMicrophone);
+});
+[toggleVideoBtn, bottomToggleVideoBtn].forEach((button) => {
+  button?.addEventListener('click', toggleCamera);
 });
