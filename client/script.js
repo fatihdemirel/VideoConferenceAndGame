@@ -44,6 +44,9 @@ const remoteVideos = document.getElementById('remoteVideos');
 const connectionStatus = document.getElementById('connectionStatus');
 const participantCount = document.getElementById('participantCount');
 const leaveBtn = document.getElementById('leaveBtn');
+const leaveConfirmModal = document.getElementById('leaveConfirmModal');
+const leaveConfirmCancelBtn = document.getElementById('leaveConfirmCancelBtn');
+const leaveConfirmConfirmBtn = document.getElementById('leaveConfirmConfirmBtn');
 const toggleMuteBtn = document.getElementById('toggleMuteBtn');
 const toggleVideoBtn = document.getElementById('toggleVideoBtn');
 const permissionModal = document.getElementById('permissionModal');
@@ -162,6 +165,8 @@ let iceCandidateQueue = {}; // userId -> [candidates] (remote description gelmed
 const remoteStreams = {};   // userId -> MediaStream (uzak kullanıcının tüm track'leri tek stream'de; sadece kamera gelse de görünsün)
 let currentRoomId = sessionStorage.getItem(ROOM_ID_STORAGE_KEY);
 let currentUserName = currentRoomId ? (savedDisplayName || '') : '';
+let leaveConfirmFromBack = false;
+let leaveConfirmReturnFocus = null;
 let screenWakeLock = null;
 let screenWakeLockRequest = null;
 const participantNames = {};
@@ -225,6 +230,14 @@ function isBotParticipant(userId) {
   return typeof userId === 'string' && userId.startsWith('bot-');
 }
 
+function addRoomHistoryEntry(roomId) {
+  const state = history.state && typeof history.state === 'object' ? history.state : {};
+  if (state.tableRoomId === roomId) return;
+  const lobbyState = { ...state, tableRoomId: null };
+  history.replaceState(lobbyState, '', window.location.pathname);
+  history.pushState({ ...lobbyState, tableRoomId: roomId }, '', window.location.pathname);
+}
+
 function enterTableRoom({ roomId, gameId, vsBot, botName, resumeToken }) {
   localStream = new MediaStream();
   localVideo.srcObject = localStream;
@@ -243,10 +256,71 @@ function enterTableRoom({ roomId, gameId, vsBot, botName, resumeToken }) {
   connectionStatus.classList.toggle('connected', !!vsBot);
   showGameView(gameId === 'vampire' ? 'active' : 'pending', gameId === 'vampire' ? 'vampire' : undefined);
   keepGameScreenAwake();
-  history.replaceState({}, '', window.location.pathname);
+  addRoomHistoryEntry(roomId);
   updateMediaButtons();
   pendingGame = null;
 }
+
+function openLeaveConfirmation(fromBack = false) {
+  if (!currentRoomId || !leaveConfirmModal) return;
+  if (!leaveConfirmModal.classList.contains('hidden')) {
+    leaveConfirmFromBack = leaveConfirmFromBack || fromBack;
+    return;
+  }
+  leaveConfirmFromBack = fromBack;
+  leaveConfirmReturnFocus = document.activeElement;
+  leaveConfirmModal.classList.remove('hidden');
+  leaveConfirmModal.setAttribute('aria-hidden', 'false');
+  leaveConfirmCancelBtn?.focus();
+}
+
+function closeLeaveConfirmation() {
+  if (!leaveConfirmModal) return;
+  const restoreRoomHistory = leaveConfirmFromBack && !!currentRoomId;
+  leaveConfirmFromBack = false;
+  leaveConfirmModal.classList.add('hidden');
+  leaveConfirmModal.setAttribute('aria-hidden', 'true');
+  if (restoreRoomHistory) history.forward();
+  else if (leaveConfirmReturnFocus?.isConnected) leaveConfirmReturnFocus.focus();
+  leaveConfirmReturnFocus = null;
+}
+
+function confirmLeaveRoom() {
+  leaveConfirmFromBack = false;
+  leaveConfirmReturnFocus = null;
+  leaveConfirmModal?.classList.add('hidden');
+  leaveConfirmModal?.setAttribute('aria-hidden', 'true');
+  leaveRoom();
+}
+
+window.addEventListener('popstate', () => {
+  if (!currentRoomId || history.state?.tableRoomId === currentRoomId) return;
+  openLeaveConfirmation(true);
+});
+
+leaveConfirmCancelBtn?.addEventListener('click', closeLeaveConfirmation);
+leaveConfirmConfirmBtn?.addEventListener('click', confirmLeaveRoom);
+leaveConfirmModal?.addEventListener('click', (event) => {
+  if (event.target === leaveConfirmModal) closeLeaveConfirmation();
+});
+leaveConfirmModal?.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeLeaveConfirmation();
+  } else if (event.key === 'Tab') {
+    const buttons = [leaveConfirmCancelBtn, leaveConfirmConfirmBtn].filter(Boolean);
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+});
 
 joinBtn.addEventListener('click', () => {
   const name = displayNameInput.value.trim().slice(0, 24);
@@ -1333,10 +1407,11 @@ socket.on('ice-candidate', async ({ from, candidate }) => {
 
 // Ayrıl
 leaveBtn.addEventListener('click', () => {
-  leaveRoom();
+  openLeaveConfirmation();
 });
 
 function leaveRoom() {
+  const roomId = currentRoomId;
   screenWakeLock?.release().catch((error) => console.warn('Ekran kilidi bırakılamadı:', error));
   screenWakeLock = null;
   Object.values(peerConnections).forEach(pc => pc.close());
@@ -1375,6 +1450,9 @@ function leaveRoom() {
   tableLobby.classList.remove('hidden');
   connectionStatus.textContent = 'Lobi';
   connectionStatus.classList.remove('connected');
+  const state = history.state && typeof history.state === 'object' ? history.state : {};
+  if (roomId && state.tableRoomId === roomId) history.back();
+  else history.replaceState({ ...state, tableRoomId: null }, '', window.location.pathname);
 }
 
 // Medya butonlarını güncelle — kamera kapalıyken yerel kullanıcı ikonu (placeholder) göster

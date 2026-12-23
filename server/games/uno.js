@@ -135,6 +135,8 @@ function createPlayingState(players, keepScores = false, previous, startingPlaye
     direction: 1,
     pendingDrawn: null,
     winner: null,
+    lastPlayedCardId: null,
+    lastPlayedBy: null,
     hostId: previous?.hostId || seated[0]?.id || null
   };
   game.players = seated;
@@ -223,6 +225,8 @@ function playCard(game, socketId, cardId, color) {
 
   hand.splice(index, 1);
   game.discard.push(card);
+  game.lastPlayedCardId = card.id;
+  game.lastPlayedBy = seat;
   game.currentColor = card.color || color;
   game.pendingDrawn = null;
   if (finishIfWon(game, seat)) return true;
@@ -339,6 +343,9 @@ function publicState(game, socketId) {
     currentColor: game.currentColor,
     winner: game.winner,
     top: topCard(game),
+    discardStack: game.discard.slice(-4),
+    lastPlayedCardId: game.lastPlayedCardId,
+    lastPlayedBy: game.lastPlayedBy,
     deckCount: game.deck.length,
     mySeat: seat,
     hand,

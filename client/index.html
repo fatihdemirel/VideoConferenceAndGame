@@ -407,7 +407,7 @@
                   <span class="uno-deck-logo" aria-hidden="true">UNO</span>
                   <span class="uno-draw-label" aria-hidden="true">Çek</span>
                 </button>
-                <div id="unoPile" class="uno-card pile wild" aria-label="Atılan kart"></div>
+                <div id="unoPile" class="uno-discard-pile" aria-label="Atılan kartlar"></div>
                 <button id="unoPassBtn" class="btn hidden" type="button">Pas</button>
               </div>
               <div id="unoColors" class="uno-colors hidden">
@@ -514,6 +514,17 @@
       <div class="permission-modal-actions">
         <button id="permissionRetryBtn" class="btn btn-primary">İzin Ver / Tekrar Dene</button>
         <button id="permissionCloseBtn" class="btn btn-icon">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="leaveConfirmModal" class="permission-modal leave-confirm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="leaveConfirmTitle" aria-describedby="leaveConfirmText" aria-hidden="true">
+    <div class="permission-modal-content">
+      <h2 id="leaveConfirmTitle">Masadan ayrılmak istiyor musunuz?</h2>
+      <p id="leaveConfirmText">Ayrılırsanız oyun masasından çıkıp lobiye dönersiniz.</p>
+      <div class="leave-confirm-actions">
+        <button id="leaveConfirmCancelBtn" class="btn btn-icon" type="button">Masada kal</button>
+        <button id="leaveConfirmConfirmBtn" class="btn btn-danger" type="button">Masadan ayrıl</button>
       </div>
     </div>
   </div>

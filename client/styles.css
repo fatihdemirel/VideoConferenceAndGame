@@ -3440,6 +3440,26 @@ body.camera-overlay-open {
   width: 100%;
 }
 
+.leave-confirm-modal .permission-modal-content {
+  border-color: rgba(244, 33, 46, 0.3);
+}
+
+.leave-confirm-modal h2 {
+  margin-bottom: 12px;
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+.leave-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.leave-confirm-actions .btn { min-width: 120px; }
+
 .table-scene.vampire {
   background:
     radial-gradient(ellipse at center, rgba(140, 28, 48, 0.28), transparent 70%),
@@ -3841,6 +3861,7 @@ body.camera-overlay-open {
 .uno-card.g { --uno-color: #009b4d; --uno-ink: #008943; }
 .uno-card.b { --uno-color: #0067b9; --uno-ink: #005da9; }
 .uno-card.wild { --uno-color: #222; --uno-ink: #222; background: conic-gradient(from -45deg, #ed1c24 0 25%, #ffdf00 25% 50%, #009b4d 50% 75%, #0067b9 75%); }
+.uno-card.playable { box-shadow: 0 8px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,223,0,.28); }
 .uno-card-face {
   position: absolute; inset: 3px; display: block; overflow: hidden;
   border: 1px solid rgba(255,255,255,.86); border-radius: 8px; background: var(--uno-color);
@@ -3874,8 +3895,23 @@ body.camera-overlay-open {
   font-size: clamp(.58rem, 1.25vw, .78rem); letter-spacing: .02em; text-shadow: none;
   transform: translate(-50%, -50%) rotate(-28deg);
 }
-.uno-card.pile { width: clamp(72px, 9vw, 96px); cursor: default; transform: rotate(3deg); }
+.uno-discard-pile {
+  position: relative; flex: 0 0 auto; width: clamp(72px, 9vw, 96px); aspect-ratio: 5 / 7;
+  isolation: isolate;
+}
+.uno-card.pile {
+  position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto;
+  cursor: default; pointer-events: none;
+  transform: translate(var(--stack-x, 0), var(--stack-y, 0)) rotate(var(--stack-rotation, 0deg));
+}
 .uno-card.pile .uno-card-center { font-size: clamp(2rem, 4vw, 3rem); }
+.uno-card.pile.pile-top { box-shadow: 0 8px 18px rgba(0,0,0,.38), inset 0 0 0 1px rgba(0,0,0,.12); }
+.uno-discard-pile.is-arriving .pile-top { animation: unoPileArrive 260ms cubic-bezier(.2,.8,.25,1) both; }
+.uno-flight-card { inset: auto; will-change: transform, opacity; }
+@keyframes unoPileArrive {
+  from { transform: translate(var(--stack-x, 0), var(--stack-y, 0)) scale(1.08) rotate(calc(var(--stack-rotation, 0deg) - 5deg)); }
+  to { transform: translate(var(--stack-x, 0), var(--stack-y, 0)) scale(1) rotate(var(--stack-rotation, 0deg)); }
+}
 .uno-hand {
   display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: center;
   width: 100%; max-width: 100%; min-height: 156px; overflow-x: auto; overflow-y: hidden;
