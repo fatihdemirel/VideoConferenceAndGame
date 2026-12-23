@@ -82,7 +82,7 @@
               <span aria-hidden="true">🧩</span><strong>Aynısını Bul</strong><small>Hafıza eşleştirme</small>
             </button>
             <button class="game-choice-card" type="button" data-game="uno" aria-pressed="false">
-              <span aria-hidden="true">🎴</span><strong>Uno</strong><small>Renk ve sayı · 2 oyuncu</small>
+              <span aria-hidden="true">🎴</span><strong>Uno</strong><small>Renk ve sayı · 2-6 oyuncu</small>
             </button>
             <button class="game-choice-card" type="button" data-game="vampire" aria-pressed="false">
               <span aria-hidden="true">🧛</span><strong>Vampir Köylü</strong><small>4-12 oyuncu · sosyal kesif</small>
@@ -392,30 +392,34 @@
           </div>
           <div id="gameActiveUno" class="game-active game-uno hidden">
             <div class="game-header">
-              <div id="unoScore" class="game-score scoreboard" aria-label="Skor tablosu">
-                <div class="scoreboard-player"><span data-score-name="player1">Oyuncu 1</span><strong data-score-value="player1">0</strong></div>
-                <span class="scoreboard-divider" aria-hidden="true">—</span>
-                <div class="scoreboard-player"><span data-score-name="player2">Oyuncu 2</span><strong data-score-value="player2">0</strong></div>
-              </div>
+              <div id="unoScore" class="uno-scoreboard" aria-label="Oyuncular"></div>
               <span id="unoStatus" class="game-status">Bekleniyor...</span>
             </div>
-            <div class="uno-table">
-              <button id="unoDrawBtn" class="uno-draw-card" type="button" aria-label="Kart çek">
-                <span class="uno-deck-logo" aria-hidden="true">UNO</span>
-                <span class="uno-draw-label" aria-hidden="true">Çek</span>
-              </button>
-              <div id="unoPile" class="uno-card pile wild" aria-label="Atılan kart"></div>
-              <button id="unoPassBtn" class="btn hidden" type="button">Pas</button>
+            <div id="unoLobby" class="uno-lobby hidden">
+              <h3>UNO masası</h3>
+              <div id="unoLobbyPlayers" class="uno-lobby-players" aria-label="Masadaki oyuncular"></div>
+              <p id="unoLobbyStatus">En az 2 oyuncu gerekir.</p>
+              <button id="unoStartBtn" class="btn btn-primary hidden" type="button">Oyunu başlat</button>
             </div>
-            <div id="unoColors" class="uno-colors hidden">
-              <span class="uno-color-prompt">Renk seç</span>
-              <button type="button" class="uno-color-choice r" data-color="r" aria-label="Kırmızı"></button>
-              <button type="button" class="uno-color-choice y" data-color="y" aria-label="Sarı"></button>
-              <button type="button" class="uno-color-choice g" data-color="g" aria-label="Yeşil"></button>
-              <button type="button" class="uno-color-choice b" data-color="b" aria-label="Mavi"></button>
+            <div id="unoPlayArea" class="uno-play-area hidden">
+              <div class="uno-table">
+                <button id="unoDrawBtn" class="uno-draw-card" type="button" aria-label="Kart çek">
+                  <span class="uno-deck-logo" aria-hidden="true">UNO</span>
+                  <span class="uno-draw-label" aria-hidden="true">Çek</span>
+                </button>
+                <div id="unoPile" class="uno-card pile wild" aria-label="Atılan kart"></div>
+                <button id="unoPassBtn" class="btn hidden" type="button">Pas</button>
+              </div>
+              <div id="unoColors" class="uno-colors hidden">
+                <span class="uno-color-prompt">Renk seç</span>
+                <button type="button" class="uno-color-choice r" data-color="r" aria-label="Kırmızı"></button>
+                <button type="button" class="uno-color-choice y" data-color="y" aria-label="Sarı"></button>
+                <button type="button" class="uno-color-choice g" data-color="g" aria-label="Yeşil"></button>
+                <button type="button" class="uno-color-choice b" data-color="b" aria-label="Mavi"></button>
+              </div>
+              <div id="unoHand" class="uno-hand" aria-label="Elindeki kartlar"></div>
+              <button id="unoResetBtn" class="btn btn-icon game-reset-btn hidden" type="button">Yeni oyun</button>
             </div>
-            <div id="unoHand" class="uno-hand" aria-label="Elindeki kartlar"></div>
-            <button id="unoResetBtn" class="btn btn-icon game-reset-btn" type="button">Yeni oyun</button>
           </div>
           <div id="gameActiveVampire" class="game-active game-vampire hidden">
             <div class="vampire-stage">

@@ -349,7 +349,7 @@ function renderTableList(tables) {
       memory: 'Hafıza eşleştirme · 2 oyuncu',
       backgammon: 'Zar ve strateji · 2 oyuncu',
       vampire: 'Sosyal kesif · 4-12 oyuncu',
-      uno: 'Renk ve sayı · 2 oyuncu'
+      uno: 'Renk ve sayı · 2-6 oyuncu'
     };
 
   tables.forEach((table) => {
@@ -371,7 +371,7 @@ function renderTableList(tables) {
 
     const seats = document.createElement('div');
     seats.className = 'table-seats';
-    const seatNames = table.gameId === 'vampire'
+    const seatNames = table.gameId === 'vampire' || table.gameId === 'uno'
       ? [table.hostName, table.playerCount > 1 ? `${table.playerCount} oyuncu` : null]
       : [table.hostName, table.opponentName];
     seatNames.forEach((playerName, index) => {
@@ -409,7 +409,7 @@ function renderTableList(tables) {
     const action = document.createElement('button');
     action.type = 'button';
     action.className = 'btn btn-primary table-join-btn';
-    const tableFull = table.gameId === 'vampire' && table.playerCount >= maxPlayers;
+    const tableFull = ['vampire', 'uno'].includes(table.gameId) && table.playerCount >= maxPlayers;
     action.textContent = table.status === 'playing' ? 'Oyun sürüyor' : tableFull ? 'Masa dolu' : 'Masaya katıl';
     action.disabled = table.status === 'playing' || tableFull;
     if (!action.disabled) {
@@ -732,6 +732,13 @@ socket.on('game-pending-cleared', () => {
 });
 
 socket.on('game-state', (state) => {
+  if (state?.gameId === 'uno') {
+    pendingGame = null;
+    showGameView('active', 'uno');
+    keepGameScreenAwake();
+    renderUnoState(state);
+    return;
+  }
   if (state?.gameId === 'vampire') {
     pendingGame = null;
     showGameView('active', 'vampire');

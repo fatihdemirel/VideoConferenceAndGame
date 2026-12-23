@@ -1,5 +1,10 @@
 const unoScore = document.getElementById('unoScore');
 const unoStatus = document.getElementById('unoStatus');
+const unoLobby = document.getElementById('unoLobby');
+const unoLobbyPlayers = document.getElementById('unoLobbyPlayers');
+const unoLobbyStatus = document.getElementById('unoLobbyStatus');
+const unoStartBtn = document.getElementById('unoStartBtn');
+const unoPlayArea = document.getElementById('unoPlayArea');
 const unoPile = document.getElementById('unoPile');
 const unoHand = document.getElementById('unoHand');
 const unoDrawBtn = document.getElementById('unoDrawBtn');
@@ -50,15 +55,53 @@ function createUnoCardFace(card) {
 }
 
 function renderUnoState(state) {
-  if (!unoHand || !unoStatus) return;
+  if (!unoStatus) return;
+  const isLobby = state?.phase === 'lobby';
+  unoLobby?.classList.toggle('hidden', !isLobby);
+  unoPlayArea?.classList.toggle('hidden', isLobby || !state);
   if (unoScore) {
-    renderGameScoreboard(
-      unoScore,
-      state?.player1 ? getParticipantDisplayName(state.player1) : 'Oyuncu 1',
-      state?.score1,
-      state?.player2 ? getParticipantDisplayName(state.player2) : 'Oyuncu 2',
-      state?.score2
-    );
+    unoScore.replaceChildren();
+    unoScore.classList.toggle('hidden', isLobby || !state);
+  }
+  if (!state) return;
+
+  const players = state.players || [];
+  if (isLobby) {
+    if (unoLobbyPlayers) {
+      unoLobbyPlayers.replaceChildren();
+      players.forEach((player) => {
+        const item = document.createElement('span');
+        item.className = `uno-lobby-player${player.id === state.hostId ? ' host' : ''}`;
+        item.textContent = player.name;
+        unoLobbyPlayers.appendChild(item);
+      });
+    }
+    const count = state.playerCount ?? players.length;
+    const minimum = state.minPlayers || 2;
+    const maximum = state.maxPlayers || 6;
+    if (unoLobbyStatus) unoLobbyStatus.textContent = `${count}/${maximum} oyuncu · Başlatmak için en az ${minimum} kişi gerekir.`;
+    if (unoStartBtn) {
+      unoStartBtn.classList.toggle('hidden', !state.isHost);
+      unoStartBtn.disabled = count < minimum;
+      unoStartBtn.textContent = `Oyunu başlat (${count}/${maximum})`;
+    }
+    unoStatus.textContent = 'Oyuncular masaya katılıyor';
+    return;
+  }
+
+  if (unoScore) {
+    players.forEach((player) => {
+      const chip = document.createElement('span');
+      chip.className = `uno-player-chip${player.isCurrent ? ' current' : ''}${player.seat === state.mySeat ? ' me' : ''}`;
+      const name = document.createElement('span');
+      name.className = 'uno-player-name';
+      name.textContent = player.name;
+      const count = document.createElement('span');
+      count.className = 'uno-player-cards';
+      count.textContent = `${player.cardCount} kart`;
+      chip.append(name, count);
+      unoScore.appendChild(chip);
+    });
   }
   const top = state?.top;
   if (unoPile) {
@@ -97,17 +140,21 @@ function renderUnoState(state) {
   const myTurn = state?.mySeat && state.currentTurn === state.mySeat;
   if (unoDrawBtn) unoDrawBtn.disabled = !myTurn || !!state?.pendingDrawn || playable.size > 0 || !!state?.winner;
   if (unoPassBtn) unoPassBtn.classList.toggle('hidden', !state?.pendingDrawn);
+  if (unoResetBtn) {
+    unoResetBtn.classList.toggle('hidden', !(state.canReset ?? state.isHost));
+    unoResetBtn.textContent = 'Yeni oyun';
+  }
 
-  const opp = state?.opponentCount ?? 0;
   if (state?.winner) {
     const won = state.winner === state.mySeat;
-    unoStatus.textContent = won ? 'Kazandın!' : 'Rakip kazandı!';
-  } else if (!state?.player1 || !state?.player2) unoStatus.textContent = 'İkinci oyuncu bekleniyor...';
-  else if (state?.pendingDrawn) unoStatus.textContent = 'Çektiğin kartı oyna ya da pas geç.';
-  else if (myTurn) unoStatus.textContent = `Senin sıran · rakipte ${opp} kart · renk ${UNO_COLOR_NAMES[state.currentColor] || ''}`;
-  else unoStatus.textContent = `Rakibin sırası · rakipte ${opp} kart`;
+    const winnerName = players.find((player) => player.seat === state.winner)?.name || 'Oyuncu';
+    unoStatus.textContent = won ? 'Kazandın!' : `${winnerName} kazandı!`;
+  } else if (state?.pendingDrawn) unoStatus.textContent = 'Çektiğin kartı oyna ya da pas geç.';
+  else if (myTurn) unoStatus.textContent = `Senin sıran · renk ${UNO_COLOR_NAMES[state.currentColor] || ''}`;
+  else unoStatus.textContent = `Sıra ${state.currentTurnName || 'rakibinde'} · ${state.currentTurnCardCount ?? 0} kart`;
 }
 
+unoStartBtn?.addEventListener('click', () => socket.emit('game-uno-start'));
 unoDrawBtn?.addEventListener('click', () => socket.emit('game-uno-draw'));
 unoPassBtn?.addEventListener('click', () => socket.emit('game-uno-pass'));
 unoResetBtn?.addEventListener('click', () => { if (currentRoomId) socket.emit('game-reset-request'); });

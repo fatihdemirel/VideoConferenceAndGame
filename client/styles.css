@@ -3795,6 +3795,31 @@ body.camera-overlay-open {
 }
 
 .game-uno { gap: 18px; align-items: center; }
+.uno-scoreboard { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+.uno-player-chip {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 999px; background: rgba(15,20,25,.58); color: var(--text-muted); font-size: .82rem;
+}
+.uno-player-chip.current { border-color: #ffdf00; color: #fff; box-shadow: 0 0 14px rgba(255,223,0,.2); }
+.uno-player-chip.me .uno-player-name { color: #fff; font-weight: 800; }
+.uno-player-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uno-player-cards { color: #ffdf00; font-weight: 800; white-space: nowrap; }
+.uno-lobby {
+  display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 560px);
+  padding: clamp(22px, 5vw, 40px); border: 1px solid rgba(255,255,255,.12); border-radius: 24px;
+  background: radial-gradient(ellipse at top, rgba(28,130,81,.45), rgba(15,20,25,.9) 72%);
+  box-shadow: 0 20px 50px rgba(0,0,0,.24); text-align: center;
+}
+.uno-lobby h3 { font-size: clamp(1.3rem, 3vw, 1.8rem); color: #fff; }
+.uno-lobby-players { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; width: 100%; }
+.uno-lobby-player {
+  display: flex; align-items: center; gap: 8px; padding: 9px 14px; border: 1px solid rgba(255,255,255,.13);
+  border-radius: 999px; background: rgba(8,15,12,.5); color: var(--text); font-weight: 650;
+}
+.uno-lobby-player.host { border-color: rgba(255,223,0,.55); }
+.uno-lobby-player.host::before { content: '★'; color: #ffdf00; }
+.uno-lobby-status { color: var(--text-muted); }
+.uno-play-area { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
 .uno-table {
   display: flex; align-items: center; justify-content: center; gap: 22px;
   min-width: min(100%, 360px); padding: 18px 28px; border: 1px solid rgba(255,255,255,.08);

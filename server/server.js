@@ -588,9 +588,11 @@ function getTableList() {
         ? io.sockets.sockets.get(room.userOrder[1])?.displayName || 'Oyuncu'
         : null,
       playerCount: room.users.size,
-      maxPlayers: room.gameId === 'vampire' ? vampire.MAX_PLAYERS : 2,
+      maxPlayers: room.gameId === 'vampire' ? vampire.MAX_PLAYERS : room.gameId === 'uno' ? uno.MAX_PLAYERS : 2,
       status: room.gameId === 'vampire'
         ? (gameState.get(roomId)?.phase && gameState.get(roomId).phase !== 'lobby' ? 'playing' : 'waiting')
+        : room.gameId === 'uno'
+          ? (gameState.get(roomId)?.phase === 'playing' ? 'playing' : 'waiting')
         : room.users.size > 1 ? 'playing' : 'waiting'
     }));
 }
@@ -645,6 +647,13 @@ function removeSocketFromRoom(socket) {
           scheduleVampirePhase(roomId);
         }
       }
+    } else if (room.isTable && room.gameId === 'uno' && !room.vsBot) {
+      const hostId = room.userOrder[0];
+      const lobby = uno.createLobby(hostId, io.sockets.sockets.get(hostId)?.displayName || 'Oyuncu');
+      uno.syncLobbyPlayers(lobby, seatedPlayersForRoom(room));
+      gameState.set(roomId, lobby);
+      delete room.pendingResetFrom;
+      emitGameState(roomId);
     } else if (room.isTable) {
       clearRoomTimers(roomId);
       const hostId = room.userOrder[0];
@@ -896,6 +905,7 @@ io.on('connection', (socket) => {
       if (game?.player1 === previousSocketId) game.player1 = socket.id;
       if (game?.player2 === previousSocketId) game.player2 = socket.id;
       if (game?.gameId === 'vampire') vampire.replacePlayerId(game, previousSocketId, socket.id);
+      if (game?.gameId === 'uno') uno.replacePlayerId(game, previousSocketId, socket.id);
       if (room.pendingGame?.player1 === previousSocketId) room.pendingGame.player1 = socket.id;
       if (previousSocket) previousSocket.roomId = null;
     }
@@ -1003,7 +1013,7 @@ io.on('connection', (socket) => {
       botName: vsBot ? botAi.botDisplayName(botLevel) : null,
       users: new Set(),
       userOrder: [],
-      pendingGame: vsBot || gameId === 'vampire'
+      pendingGame: vsBot || gameId === 'vampire' || gameId === 'uno'
         ? null
         : { gameId, wordLength, boardSize, timeMinutes, player1: socket.id, playerName: socket.displayName }
     };
@@ -1019,6 +1029,15 @@ io.on('connection', (socket) => {
       return;
     }
 
+    if (gameId === 'uno' && !vsBot) {
+      const game = uno.createLobby(socket.id, socket.displayName);
+      uno.syncLobbyPlayers(game, seatedPlayersForRoom(room));
+      gameState.set(roomId, game);
+      emitGameState(roomId);
+      emitTableList();
+      return;
+    }
+
     if (vsBot) {
       const game = createGameById(gameId, { wordLength, boardSize, timeMinutes });
       if (!game) {
@@ -1027,6 +1046,12 @@ io.on('connection', (socket) => {
       }
       game.player1 = socket.id;
       game.player2 = room.botId;
+      if (game.gameId === 'uno') {
+        uno.setPlayers(game, [
+          { id: socket.id, name: socket.displayName },
+          { id: room.botId, name: room.botName }
+        ]);
+      }
       gameState.set(roomId, game);
       startGameClock(roomId, game);
       if (game.gameId === 'lingo') scheduleLingoTurn(roomId);
@@ -1049,6 +1074,20 @@ io.on('connection', (socket) => {
       return;
     }
     const room = rooms.get(roomId);
+    if (room?.isTable && room.gameId === 'uno' && !room.vsBot) {
+      const game = gameState.get(roomId);
+      if (!game || game.phase !== 'lobby' || room.users.size >= uno.MAX_PLAYERS) {
+        socket.emit('table-error', 'Bu masa dolu veya oyun başladı. Lütfen başka bir masa seç.');
+        emitTableList();
+        return;
+      }
+      const resumeToken = addSocketToRoom(socket, roomId, room);
+      uno.syncLobbyPlayers(game, seatedPlayersForRoom(room));
+      socket.emit('table-joined', { roomId, gameId: room.gameId, resumeToken });
+      emitGameState(roomId);
+      emitTableList();
+      return;
+    }
     if (room?.isTable && room.gameId === 'vampire' && !room.vsBot) {
       const game = gameState.get(roomId);
       if (!game || game.phase !== 'lobby' || room.users.size >= vampire.MAX_PLAYERS) {
@@ -1094,6 +1133,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('join-room', (roomId) => {
+    if (rooms.get(roomId)?.isTable) {
+      socket.emit('table-error', 'Masaya lobi listesinden katıl.');
+      return;
+    }
     if (!rooms.has(roomId)) {
       rooms.set(roomId, { users: new Set(), userOrder: [] });
     }
@@ -1179,6 +1222,12 @@ io.on('connection', (socket) => {
     room.timeMinutes = timeMinutes || 0;
     g.player1 = player1;
     g.player2 = socket.id;
+    if (g.gameId === 'uno') {
+      uno.setPlayers(g, [
+        { id: player1, name: io.sockets.sockets.get(player1)?.displayName || 'Oyuncu 1' },
+        { id: socket.id, name: socket.displayName || 'Oyuncu 2' }
+      ]);
+    }
     if (gameId === 'battleship') g.phase = 'placement';
     gameState.set(socket.roomId, g);
     startGameClock(socket.roomId, g);
@@ -1193,6 +1242,22 @@ io.on('connection', (socket) => {
     if (!room?.pendingGame || room.pendingGame.player1 !== socket.id) return;
     delete room.pendingGame;
     io.to(socket.roomId).emit('game-pending-cleared');
+  });
+
+  socket.on('game-uno-start', () => {
+    if (!socket.roomId) return;
+    const room = rooms.get(socket.roomId);
+    const lobby = gameState.get(socket.roomId);
+    if (!room?.isTable || room.gameId !== 'uno' || room.vsBot ||
+        !lobby || lobby.phase !== 'lobby' || lobby.hostId !== socket.id) return;
+    const game = uno.startGame(lobby, seatedPlayersForRoom(room));
+    if (!game) {
+      socket.emit('table-error', 'Oyunu başlatmak için en az 2, en fazla 6 oyuncu gerekir.');
+      return;
+    }
+    gameState.set(socket.roomId, game);
+    emitGameState(socket.roomId);
+    emitTableList();
   });
 
   socket.on('game-uno-play', (data) => {
@@ -1385,6 +1450,15 @@ io.on('connection', (socket) => {
     if (!socket.roomId) return;
     const game = gameState.get(socket.roomId);
     const room = rooms.get(socket.roomId);
+    if (room?.isTable && game?.gameId === 'uno' && !room.vsBot) {
+      if (game.phase !== 'playing' || game.hostId !== socket.id) return;
+      const lobby = uno.createLobby(game.hostId, socket.displayName);
+      uno.syncLobbyPlayers(lobby, seatedPlayersForRoom(room));
+      gameState.set(socket.roomId, lobby);
+      emitGameState(socket.roomId);
+      emitTableList();
+      return;
+    }
     if (!game || !room || (game.player1 !== socket.id && game.player2 !== socket.id)) return;
     if (!game.player2 || room.vsBot || botAi.isBotId(game.player1) || botAi.isBotId(game.player2)) {
       resetGameInRoom(socket.roomId);
