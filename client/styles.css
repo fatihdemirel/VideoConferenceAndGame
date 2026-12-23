@@ -3821,7 +3821,11 @@ body.camera-overlay-open {
   border-radius: 999px; background: rgba(15,20,25,.58); color: var(--text-muted); font-size: .82rem;
 }
 .uno-player-chip.current { border-color: #ffdf00; color: #fff; box-shadow: 0 0 14px rgba(255,223,0,.2); }
-.uno-player-chip.me .uno-player-name { color: #fff; font-weight: 800; }
+.uno-self-name {
+  padding: 5px 12px; border: 1px solid rgba(255,223,0,.4); border-radius: 999px;
+  background: rgba(15,20,25,.58); color: #fff; font-size: .86rem; font-weight: 800;
+}
+.uno-self-name.current { border-color: #ffdf00; box-shadow: 0 0 14px rgba(255,223,0,.2); }
 .uno-player-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uno-player-cards { color: #ffdf00; font-weight: 800; white-space: nowrap; }
 .uno-lobby {
@@ -3884,6 +3888,12 @@ body.camera-overlay-open {
   color: var(--uno-ink); font-size: clamp(1.7rem, 4vw, 2.8rem); font-weight: 950;
   line-height: 1; letter-spacing: -.06em; text-shadow: 0 1px 0 rgba(0,0,0,.1);
   transform: translate(-50%, -50%) rotate(-12deg);
+}
+.uno-card-special-label {
+  position: absolute; z-index: 2; right: 0; bottom: 15%; left: 0; width: max-content;
+  margin: auto; padding: 1px 3px; border-radius: 3px; background: rgba(0,0,0,.68);
+  color: #fff; font-size: clamp(.38rem, .75vw, .55rem); font-weight: 900; line-height: 1.15;
+  white-space: nowrap;
 }
 .uno-card.value-skip .uno-card-center,
 .uno-card.value-reverse .uno-card-center,

@@ -7,6 +7,7 @@ const unoStartBtn = document.getElementById('unoStartBtn');
 const unoPlayArea = document.getElementById('unoPlayArea');
 const unoPile = document.getElementById('unoPile');
 const unoHand = document.getElementById('unoHand');
+const unoSelfName = document.getElementById('unoSelfName');
 const unoDrawBtn = document.getElementById('unoDrawBtn');
 const unoPassBtn = document.getElementById('unoPassBtn');
 const unoColors = document.getElementById('unoColors');
@@ -18,6 +19,13 @@ const UNO_VALUE_NAMES = {
   draw2: '2 kart çek',
   wild: 'Renk seç',
   draw4: '4 kart çek'
+};
+const UNO_SPECIAL_LABELS = {
+  skip: 'ATLA',
+  reverse: 'TERS',
+  draw2: '+2 KART',
+  wild: 'JOKER',
+  draw4: '+4 KART'
 };
 let unoHasRenderedState = false;
 let unoLastPlayedCardId = null;
@@ -48,11 +56,21 @@ function createUnoCardFace(card) {
   center.className = 'uno-card-center';
   center.textContent = card.value === 'wild' ? 'WILD' : unoLabel(card);
 
+  const specialLabel = UNO_SPECIAL_LABELS[card.value];
+  if (specialLabel) {
+    const type = document.createElement('span');
+    type.className = 'uno-card-special-label';
+    type.textContent = specialLabel;
+    face.append(cornerTop, center, type);
+  } else {
+    face.append(cornerTop, center);
+  }
+
   const cornerBottom = document.createElement('span');
   cornerBottom.className = 'uno-card-corner bottom';
   cornerBottom.textContent = label;
 
-  face.append(cornerTop, center, cornerBottom);
+  face.append(cornerBottom);
   return face;
 }
 
@@ -169,6 +187,10 @@ function renderUnoState(state) {
 
   const players = state.players || [];
   if (isLobby) {
+    if (unoSelfName) {
+      unoSelfName.textContent = '';
+      unoSelfName.classList.add('hidden');
+    }
     if (unoLobbyPlayers) {
       unoLobbyPlayers.replaceChildren();
       players.forEach((player) => {
@@ -197,10 +219,17 @@ function renderUnoState(state) {
     return;
   }
 
+  const self = players.find((player) => player.seat === state.mySeat);
+  if (unoSelfName) {
+    const cardCount = self?.cardCount ?? state.hand?.length ?? 0;
+    unoSelfName.textContent = self ? `${self.name} · ${cardCount} kart` : '';
+    unoSelfName.classList.toggle('hidden', !self);
+    unoSelfName.classList.toggle('current', self?.seat === state.currentTurn);
+  }
   if (unoScore) {
-    players.forEach((player) => {
+    players.filter((player) => player.seat !== state.mySeat).forEach((player) => {
       const chip = document.createElement('span');
-      chip.className = `uno-player-chip${player.isCurrent ? ' current' : ''}${player.seat === state.mySeat ? ' me' : ''}`;
+      chip.className = `uno-player-chip${player.isCurrent ? ' current' : ''}`;
       chip.dataset.seat = player.seat;
       const name = document.createElement('span');
       name.className = 'uno-player-name';
