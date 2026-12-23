@@ -81,6 +81,9 @@
             <button class="game-choice-card" type="button" data-game="memory" aria-pressed="false">
               <span aria-hidden="true">🧩</span><strong>Aynısını Bul</strong><small>Hafıza eşleştirme</small>
             </button>
+            <button class="game-choice-card" type="button" data-game="uno" aria-pressed="false">
+              <span aria-hidden="true">🎴</span><strong>Uno</strong><small>Renk ve sayı · 2 oyuncu</small>
+            </button>
             <button class="game-choice-card" type="button" data-game="vampire" aria-pressed="false">
               <span aria-hidden="true">🧛</span><strong>Vampir Köylü</strong><small>4-12 oyuncu · sosyal kesif</small>
             </button>
@@ -180,6 +183,7 @@
             <h3>Bir oyun masası aç</h3>
             <div class="game-catalog-list">
               <button class="game-catalog-item" data-game="tictactoe">XOX</button>
+              <button class="game-catalog-item" data-game="uno">Uno</button>
               <button class="game-catalog-item" data-game="battleship">Amiral Battı</button>
               <button class="game-catalog-item" data-game="chess">Satranç</button>
               <button class="game-catalog-item" data-game="backgammon">Tavla</button>
@@ -386,6 +390,29 @@
             <div id="memoryBoard" class="memory-board" aria-label="Eşleştirme kartları"></div>
             <button id="memoryResetBtn" class="btn btn-icon game-reset-btn">Yeni oyun</button>
           </div>
+          <div id="gameActiveUno" class="game-active game-uno hidden">
+            <div class="game-header">
+              <div id="unoScore" class="game-score scoreboard" aria-label="Skor tablosu">
+                <div class="scoreboard-player"><span data-score-name="player1">Oyuncu 1</span><strong data-score-value="player1">0</strong></div>
+                <span class="scoreboard-divider" aria-hidden="true">—</span>
+                <div class="scoreboard-player"><span data-score-name="player2">Oyuncu 2</span><strong data-score-value="player2">0</strong></div>
+              </div>
+              <span id="unoStatus" class="game-status">Bekleniyor...</span>
+            </div>
+            <div class="uno-table">
+              <button id="unoDrawBtn" class="btn" type="button">Çek</button>
+              <div id="unoPile" class="uno-card pile wild" aria-label="Atılan kart"></div>
+              <button id="unoPassBtn" class="btn hidden" type="button">Pas</button>
+            </div>
+            <div id="unoColors" class="uno-colors hidden">
+              <button type="button" class="uno-card r" data-color="r">K</button>
+              <button type="button" class="uno-card y" data-color="y">S</button>
+              <button type="button" class="uno-card g" data-color="g">Y</button>
+              <button type="button" class="uno-card b" data-color="b">M</button>
+            </div>
+            <div id="unoHand" class="uno-hand" aria-label="Elindeki kartlar"></div>
+            <button id="unoResetBtn" class="btn btn-icon game-reset-btn" type="button">Yeni oyun</button>
+          </div>
           <div id="gameActiveVampire" class="game-active game-vampire hidden">
             <div class="vampire-stage">
               <div class="vampire-phase-row">
@@ -492,5 +519,6 @@
   <script src="games/lingo.js"></script>
   <script src="games/memory.js"></script>
   <script src="games/vampire.js"></script>
+  <script src="games/uno.js"></script>
 </body>
 </html>

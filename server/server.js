@@ -38,6 +38,7 @@ const lingo = require('./games/lingo');
 const memory = require('./games/memory');
 const backgammon = require('./games/backgammon');
 const vampire = require('./games/vampire');
+const uno = require('./games/uno');
 const botAi = require('./games/bot');
 const lingoWords = require('./games/lingo-db');
 
@@ -125,6 +126,7 @@ function createGameById(gameId, {
   }
   else if (gameId === 'memory') game = memory.getInitialState(boardSize, keepScores, previous, startingPlayer);
   else if (gameId === 'vampire') game = vampire.createLobby(previous?.hostId || null, previous?.players?.[0]?.name || 'Oyuncu');
+  else if (gameId === 'uno') game = uno.getInitialState(keepScores, previous, startingPlayer);
   else game = ticTacToe.getInitialState(keepScores, previous, startingPlayer);
   if (gameId === 'chess' || gameId === 'backgammon') {
     game.clockMinutes = [0, 5, 10, 15].includes(Number(timeMinutes)) ? Number(timeMinutes) : 0;
@@ -379,6 +381,14 @@ function runBotTurn(roomId) {
   } else if (action.type === 'lingo') {
     acted = lingo.submitGuess(game, room.botId, action.guess);
     if (acted) scheduleLingoTurn(roomId);
+  } else if (action.type === 'uno-play') {
+    acted = uno.playCard(game, room.botId, action.cardId, action.color);
+    continueImmediately = acted && botAi.isBotsTurn(game, room.botId);
+  } else if (action.type === 'uno-draw') {
+    acted = uno.drawCard(game, room.botId);
+    continueImmediately = acted && botAi.isBotsTurn(game, room.botId);
+  } else if (action.type === 'uno-pass') {
+    acted = uno.passTurn(game, room.botId);
   } else if (action.type === 'memory') {
     const result = memory.flipCard(game, room.botId, action.index);
     if (!result) return;
@@ -548,10 +558,11 @@ function advanceLingoTurn(roomId, timedOut = false) {
 function emitGameState(roomId) {
   const game = gameState.get(roomId);
   if (!game) return;
-  if (game.gameId === 'vampire') {
+  if (game.gameId === 'vampire' || game.gameId === 'uno') {
     const room = rooms.get(roomId);
+    const present = game.gameId === 'vampire' ? vampire.publicState : uno.publicState;
     (room?.userOrder || []).forEach((socketId) => {
-      io.to(socketId).emit('game-state', vampire.publicState(game, socketId));
+      io.to(socketId).emit('game-state', present(game, socketId));
     });
     return;
   }
@@ -966,7 +977,7 @@ io.on('connection', (socket) => {
       : 0;
     const vsBot = gameId !== 'vampire' && !!(selection && typeof selection === 'object' && selection.vsBot);
     const botLevel = botAi.clampLevel(selection && typeof selection === 'object' ? selection.botLevel : 5);
-    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory', 'vampire'].includes(gameId)) {
+    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory', 'vampire', 'uno'].includes(gameId)) {
       socket.emit('table-error', 'Bu oyun türü kullanılamıyor.');
       return;
     }
@@ -1107,6 +1118,7 @@ io.on('connection', (socket) => {
         ? publicChessState(game)
         : game.gameId === 'lingo' ? lingo.publicState(game)
           : game.gameId === 'memory' ? memory.publicState(game)
+            : game.gameId === 'uno' ? uno.publicState(game, socket.id)
             : game.gameId === 'backgammon' ? backgammon.publicState(game) : game);
     }
     if (room.pendingGame) {
@@ -1139,7 +1151,7 @@ io.on('connection', (socket) => {
       ? requestedTime
       : 0;
     if (!socket.roomId || !gameId) return;
-    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory', 'vampire'].includes(gameId)) return;
+    if (!['tictactoe', 'battleship', 'chess', 'backgammon', 'lingo', 'memory', 'vampire', 'uno'].includes(gameId)) return;
     const room = rooms.get(socket.roomId);
     const game = gameState.get(socket.roomId);
     if (!room || (game?.player1 && game?.player2)) return;
@@ -1181,6 +1193,27 @@ io.on('connection', (socket) => {
     if (!room?.pendingGame || room.pendingGame.player1 !== socket.id) return;
     delete room.pendingGame;
     io.to(socket.roomId).emit('game-pending-cleared');
+  });
+
+  socket.on('game-uno-play', (data) => {
+    if (!socket.roomId || !data) return;
+    const game = gameState.get(socket.roomId);
+    if (!uno.playCard(game, socket.id, data.cardId, data.color)) return;
+    notifyGameUpdate(socket.roomId);
+  });
+
+  socket.on('game-uno-draw', () => {
+    if (!socket.roomId) return;
+    const game = gameState.get(socket.roomId);
+    if (!uno.drawCard(game, socket.id)) return;
+    notifyGameUpdate(socket.roomId);
+  });
+
+  socket.on('game-uno-pass', () => {
+    if (!socket.roomId) return;
+    const game = gameState.get(socket.roomId);
+    if (!uno.passTurn(game, socket.id)) return;
+    notifyGameUpdate(socket.roomId);
   });
 
   socket.on('game-move', (index) => {

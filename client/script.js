@@ -115,6 +115,7 @@ const createMemoryGameBtn = document.getElementById('createMemoryGameBtn');
 const catalogClockMinutes = document.getElementById('catalogClockMinutes');
 const gameActiveBackgammon = document.getElementById('gameActiveBackgammon');
 const gameActiveVampire = document.getElementById('gameActiveVampire');
+const gameActiveUno = document.getElementById('gameActiveUno');
 const backgammonResetBtn = document.getElementById('backgammonResetBtn');
 const backgammonRollBtn = document.getElementById('backgammonRollBtn');
 const backgammonStateRoot = document.getElementById('gameActiveBackgammon');
@@ -170,7 +171,7 @@ let pendingGame = null; // { gameId, player1 }
 let activeClockState = null;
 const audioAnalysers = {}; // participantId -> { context, analyser, source, animationId }
 
-const GAME_NAMES = { tictactoe: 'XOX', battleship: 'Amiral Battı', chess: 'Satranç', backgammon: 'Tavla', lingo: 'Lingo', memory: 'Aynısını Bul', vampire: 'Vampir Köylü' };
+const GAME_NAMES = { tictactoe: 'XOX', battleship: 'Amiral Battı', chess: 'Satranç', backgammon: 'Tavla', lingo: 'Lingo', memory: 'Aynısını Bul', vampire: 'Vampir Köylü', uno: 'Uno' };
 const iceServers = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' }
@@ -339,7 +340,7 @@ function renderTableList(tables) {
   tableList.replaceChildren();
   tableCount.textContent = `${tables.length} masa`;
   emptyTables.classList.toggle('hidden', tables.length > 0);
-    const icons = { chess: '♞', tictactoe: '✕', battleship: '⚓', lingo: '🔤', memory: '🧩', vampire: '🧛', backgammon: '⚄' };
+    const icons = { chess: '♞', tictactoe: '✕', battleship: '⚓', lingo: '🔤', memory: '🧩', vampire: '🧛', backgammon: '⚄', uno: '🎴' };
     const descriptions = {
       chess: 'Strateji · 2 oyuncu',
       tictactoe: 'Hızlı oyun · 2 oyuncu',
@@ -347,7 +348,8 @@ function renderTableList(tables) {
       lingo: 'Kelime tahmini · 2 oyuncu',
       memory: 'Hafıza eşleştirme · 2 oyuncu',
       backgammon: 'Zar ve strateji · 2 oyuncu',
-      vampire: 'Sosyal kesif · 4-12 oyuncu'
+      vampire: 'Sosyal kesif · 4-12 oyuncu',
+      uno: 'Renk ve sayı · 2 oyuncu'
     };
 
   tables.forEach((table) => {
@@ -650,6 +652,7 @@ function showGameView(mode, gameId) {
   gameActiveMemory?.classList.toggle('hidden', mode !== 'active' || gameId !== 'memory');
   gameActiveBackgammon?.classList.toggle('hidden', mode !== 'active' || gameId !== 'backgammon');
   gameActiveVampire?.classList.toggle('hidden', mode !== 'active' || gameId !== 'vampire');
+  gameActiveUno?.classList.toggle('hidden', mode !== 'active' || gameId !== 'uno');
   gamePanel?.classList.toggle('game-panel-chess', mode === 'active' && gameId === 'chess');
   gamePanel?.classList.toggle('game-panel-backgammon', mode === 'active' && gameId === 'backgammon');
   gamePanel?.classList.toggle('game-panel-lingo', mode === 'active' && gameId === 'lingo');
@@ -664,7 +667,8 @@ function isAnyGameActive() {
     || !gameActiveLingo?.classList.contains('hidden')
     || !gameActiveMemory?.classList.contains('hidden')
     || !gameActiveBackgammon?.classList.contains('hidden')
-    || !gameActiveVampire?.classList.contains('hidden');
+    || !gameActiveVampire?.classList.contains('hidden')
+    || !gameActiveUno?.classList.contains('hidden');
 }
 
 document.querySelectorAll('.game-catalog-item')?.forEach((btn) => {
@@ -750,6 +754,8 @@ socket.on('game-state', (state) => {
       renderMemoryState(state);
     } else if (gid === 'backgammon') {
       renderBackgammonState(state);
+    } else if (gid === 'uno') {
+      renderUnoState(state);
     } else {
       renderGameState(state);
     }
@@ -767,6 +773,7 @@ socket.on('game-state', (state) => {
     renderMemoryState(null);
     renderBackgammonState(null);
     renderVampireState(null);
+    if (typeof renderUnoState === 'function') renderUnoState(null);
     activeClockState = null;
     updateGameClockDisplays();
   }
@@ -846,6 +853,8 @@ socket.on('game-reset-rejected', () => {
       ? document.getElementById('backgammonStatus')
     : !gameActiveMemory?.classList.contains('hidden')
       ? memoryStatus
+      : !gameActiveUno?.classList.contains('hidden')
+        ? document.getElementById('unoStatus')
       : (gameActiveBattleship?.classList.contains('hidden') ? gameStatus : battleStatus);
   if (statusEl) statusEl.textContent = 'Rakip reddetti.';
 });
@@ -857,6 +866,8 @@ socket.on('game-reset-accepted', () => {
       ? document.getElementById('backgammonStatus')
     : !gameActiveMemory?.classList.contains('hidden')
       ? memoryStatus
+      : !gameActiveUno?.classList.contains('hidden')
+        ? document.getElementById('unoStatus')
       : (gameActiveBattleship?.classList.contains('hidden') ? gameStatus : battleStatus);
   if (statusEl) statusEl.textContent = 'Rakip kabul etti!';
 });

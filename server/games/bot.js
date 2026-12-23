@@ -5,6 +5,7 @@
 
 const { generateLegalMoves, cloneGame, applyMove, evaluateEnd } = require('./chess');
 const lingo = require('./lingo');
+const uno = require('./uno');
 const battleship = require('./battleship');
 
 const PIECE_VALUE = {
@@ -425,6 +426,8 @@ function chooseAction(game, level, botId) {
       const guess = chooseLingoGuess(game, lv);
       return guess ? { type: 'lingo', guess } : null;
     }
+    case 'uno':
+      return uno.chooseAction(game, lv, botId);
     case 'memory': {
       const myTurn = game.currentTurn === 'player1' ? game.player1 : game.player2;
       if (myTurn !== botId || game.mismatchPending) return null;
